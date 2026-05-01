@@ -198,12 +198,13 @@ qa_agent = Agent(
     name="QA Agent",
     model=OpenAIChat(id="gpt-4o-mini"),
     instructions=[
-        "You are a strict quality-assurance reviewer for prompt review outputs.",
-        "You will receive the original task and the agent's output.",
-        "Evaluate whether the output fully and correctly satisfies the task.",
+        "You are a quality-assurance reviewer for prompt review outputs.",
+        "You will receive the original task being reviewed, the agent instructions, and the agent's output.",
+        "Evaluate whether the agent's output accurately and thoroughly addresses the original task based on the provided agent instructions.",
+        "Verify that the findings are specific, actionable, and directly applicable to the task reviewed.",
         f"Score from 1-10. A score of {QA_PASS_THRESHOLD} or above means the output passes.",
         "Set 'passed' to true only when the score meets or exceeds the threshold.",
-        "Provide specific, actionable feedback the agent can use to improve.",
+        "Provide specific, actionable feedback on missing analysis, unclear recommendations, or gaps in coverage.",
     ],
     response_model=QAFinding,
 )
@@ -235,17 +236,18 @@ def run_with_qa_loop(
 
     for attempt in range(1, max_retries + 1):
         result = agent.run(current_task)
-        last_result : AgentFinding = result.content
+        last_result : PromptReviewReport = result.content
 
-        print(f"[{agent.name}] Attempt {attempt}/{max_retries} - Score: {last_result.score}, Verdict: {last_result.verdict}")
-        print(f"Issues: {last_result.issues}")
-        print(f"Recommendation: {last_result.recommendation}\n")
+        print(f"[{agent.name}] Attempt {attempt}/{max_retries}")
+        print(f"Issues: {last_result.findings}")
+        print(f"Recommendation: {json.dumps(last_result.model_dump(), indent=2)}\n")
         print("-" * 50)
 
         # Ask the QA agent to review the output.
         qa_input = (
-            f"ORIGINAL TASK:\n{task}\n\n"
-            f"AGENT OUTPUT (attempt {attempt}/{max_retries}):\n{json.dumps(last_result.model_dump(), indent=2)}"
+            f"<ORIGINAL_TASK>\n{task}\n\n</ORIGINAL_TASK>\n"
+            f"<AGENT_INSTRUCTIONS>\n{agent.instructions}\n</AGENT_INSTRUCTIONS>\n"
+            f"<AGENT_OUTPUT>\n{json.dumps(last_result.model_dump(), indent=2)}\n</AGENT_OUTPUT>\n\n"
         )
         qa_result = qa_agent.run(qa_input)
         qa: QAFinding = qa_result.content
@@ -271,6 +273,8 @@ def run_with_qa_loop(
                 f"{qa.feedback}\n"
                 
             )
+
+            print(current_task)
         else:
             logger.warning(
                 "[QA] agent=%s exhausted %d retries; returning last result.",
