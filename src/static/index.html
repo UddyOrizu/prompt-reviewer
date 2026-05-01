@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prompt Reviewer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+    }
+
+    header {
+      width: 100%;
+      max-width: 860px;
+      margin-bottom: 2rem;
+    }
+
+    header h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: #a78bfa;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      color: #94a3b8;
+      font-size: 0.9rem;
+      margin-top: 0.25rem;
+    }
+
+    .card {
+      background: #1e2130;
+      border: 1px solid #2d3148;
+      border-radius: 12px;
+      padding: 1.5rem;
+      width: 100%;
+      max-width: 860px;
+      margin-bottom: 1.5rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.4rem;
+    }
+
+    textarea, input, select {
+      width: 100%;
+      background: #0f1117;
+      border: 1px solid #2d3148;
+      border-radius: 8px;
+      color: #e2e8f0;
+      font-size: 0.95rem;
+      padding: 0.65rem 0.85rem;
+      outline: none;
+      transition: border-color 0.2s;
+      font-family: inherit;
+    }
+
+    textarea { resize: vertical; min-height: 180px; }
+
+    textarea:focus, input:focus, select:focus {
+      border-color: #7c3aed;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+
+    .field { display: flex; flex-direction: column; }
+
+    .error-banner {
+      background: #3b1f1f;
+      border: 1px solid #7f1d1d;
+      border-radius: 8px;
+      color: #fca5a5;
+      font-size: 0.85rem;
+      padding: 0.65rem 0.9rem;
+      margin-top: 0.75rem;
+      display: none;
+    }
+
+    button {
+      margin-top: 1.25rem;
+      width: 100%;
+      padding: 0.75rem;
+      background: #7c3aed;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, opacity 0.2s;
+    }
+
+    button:hover { background: #6d28d9; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .spinner {
+      display: none;
+      width: 18px; height: 18px;
+      border: 2px solid #fff3;
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin: 0 auto;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Results */
+    #results { display: none; }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .meta-item {
+      background: #0f1117;
+      border: 1px solid #2d3148;
+      border-radius: 8px;
+      padding: 0.65rem 0.9rem;
+      font-size: 0.85rem;
+    }
+
+    .meta-item span {
+      display: block;
+      color: #94a3b8;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.2rem;
+    }
+
+    .finding {
+      background: #0f1117;
+      border: 1px solid #2d3148;
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .finding-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 0.15rem 0.5rem;
+      border-radius: 99px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+    }
+
+    .badge-clarity    { background: #1e3a5f; color: #93c5fd; }
+    .badge-consistency{ background: #3b2f1e; color: #fcd34d; }
+    .badge-safety     { background: #3b1f1f; color: #fca5a5; }
+    .badge-simplicity { background: #1e3b2f; color: #6ee7b7; }
+    .badge-other      { background: #2d2d3b; color: #c4b5fd; }
+
+    .finding-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+
+    .finding-extract {
+      font-size: 0.8rem;
+      color: #94a3b8;
+      background: #1e2130;
+      border-left: 3px solid #7c3aed;
+      padding: 0.35rem 0.65rem;
+      border-radius: 0 4px 4px 0;
+      margin-bottom: 0.45rem;
+      font-style: italic;
+    }
+
+    .finding p {
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      margin-bottom: 0.3rem;
+      line-height: 1.5;
+    }
+
+    .finding strong { color: #a78bfa; }
+
+    .full-report {
+      background: #0f1117;
+      border: 1px solid #2d3148;
+      border-radius: 8px;
+      padding: 1rem;
+      font-size: 0.85rem;
+      color: #94a3b8;
+      white-space: pre-wrap;
+      line-height: 1.6;
+      max-height: 320px;
+      overflow-y: auto;
+    }
+
+    .section-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      margin-bottom: 0.75rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🔍 Prompt Reviewer</h1>
+  <p>Analyse your LLM prompts for clarity, consistency, safety, and simplicity.</p>
+</header>
+
+<!-- Input card -->
+<div class="card">
+  <label for="prompt">Prompt</label>
+  <textarea id="prompt" placeholder="Paste your prompt here…"></textarea>
+
+  <div class="row">
+    <div class="field">
+      <label for="domain">Domain <span style="font-weight:400;text-transform:none;">(optional)</span></label>
+      <input id="domain" type="text" placeholder="e.g. healthcare, finance" maxlength="100" />
+    </div>
+    <div class="field">
+      <label for="strictness">Strictness</label>
+      <select id="strictness">
+        <option value="low">Low</option>
+        <option value="medium" selected>Medium</option>
+        <option value="high">High</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="max_retries">Max Retries</label>
+      <input id="max_retries" type="number" min="1" max="10" value="3" />
+    </div>
+  </div>
+
+  <div class="error-banner" id="error-banner"></div>
+
+  <button id="submit-btn" onclick="submitReview()">
+    <span id="btn-label">Review Prompt</span>
+    <div class="spinner" id="spinner"></div>
+  </button>
+</div>
+
+<!-- Results card -->
+<div class="card" id="results">
+  <div class="meta-grid" id="meta-grid"></div>
+
+  <div class="section-title" id="findings-title"></div>
+  <div id="findings-list"></div>
+
+  <div class="section-title" style="margin-top:1.5rem;">Full Report</div>
+  <pre class="full-report" id="full-report"></pre>
+</div>
+
+<script>
+  function showError(msg) {
+    const el = document.getElementById('error-banner');
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  function clearError() {
+    const el = document.getElementById('error-banner');
+    el.textContent = '';
+    el.style.display = 'none';
+  }
+
+  function setLoading(loading) {
+    const btn = document.getElementById('submit-btn');
+    const label = document.getElementById('btn-label');
+    const spinner = document.getElementById('spinner');
+    btn.disabled = loading;
+    label.style.display = loading ? 'none' : 'inline';
+    spinner.style.display = loading ? 'block' : 'none';
+  }
+
+  function badgeClass(category) {
+    const c = (category || '').toLowerCase();
+    if (c.includes('clarity'))     return 'badge-clarity';
+    if (c.includes('consistency')) return 'badge-consistency';
+    if (c.includes('safety'))      return 'badge-safety';
+    if (c.includes('simplicity'))  return 'badge-simplicity';
+    return 'badge-other';
+  }
+
+  function buildPayload() {
+    // ── 1. Grab & sanitise prompt ──────────────────────────────────────────
+    const rawPrompt = document.getElementById('prompt').value;
+    const prompt = rawPrompt.trim();
+
+    if (!prompt) {
+      throw new Error('Prompt cannot be empty.');
+    }
+
+    // ── 2. Domain – strip tags / leading+trailing whitespace ───────────────
+    const domain = document.getElementById('domain').value.trim().replace(/<[^>]*>/g, '') || null;
+
+    // ── 3. Strictness ──────────────────────────────────────────────────────
+    const strictness = document.getElementById('strictness').value;
+    if (!['low', 'medium', 'high'].includes(strictness)) {
+      throw new Error('Invalid strictness value.');
+    }
+
+    // ── 4. max_retries ─────────────────────────────────────────────────────
+    const retriesRaw = document.getElementById('max_retries').value;
+    const max_retries = parseInt(retriesRaw, 10);
+    if (isNaN(max_retries) || max_retries < 1 || max_retries > 10) {
+      throw new Error('Max retries must be an integer between 1 and 10.');
+    }
+
+    // ── 5. Build object & validate it round-trips through JSON cleanly ─────
+    const obj = { prompt, strictness, max_retries, return_reasoning: false };
+    if (domain) obj.domain = domain;
+
+    // Ensures the payload is valid, serialisable JSON before sending
+    let jsonString;
+    try {
+      jsonString = JSON.stringify(obj);
+      JSON.parse(jsonString); // round-trip parse to confirm validity
+    } catch (e) {
+      throw new Error('Failed to serialise request to valid JSON: ' + e.message);
+    }
+
+    return jsonString;
+  }
+
+  async function submitReview() {
+    clearError();
+    document.getElementById('results').style.display = 'none';
+
+    let jsonString;
+    try {
+      jsonString = buildPayload();
+    } catch (e) {
+      showError(e.message);
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const res = await fetch('/v1/prompt-review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: jsonString,
+      });
+
+      if (!res.ok) {
+        let detail = `HTTP ${res.status}`;
+        try {
+          const err = await res.json();
+          detail = err.detail ?? JSON.stringify(err);
+        } catch (_) {}
+        throw new Error(detail);
+      }
+
+      const data = await res.json();
+      renderResults(data);
+    } catch (e) {
+      showError('Request failed: ' + e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function renderResults(data) {
+    // Meta
+    const metaGrid = document.getElementById('meta-grid');
+    metaGrid.innerHTML = `
+      <div class="meta-item"><span>Findings</span>${data.findings?.length ?? 0} issue(s) found</div>
+      <div class="meta-item"><span>Original Prompt (preview)</span>${escHtml(data.original_prompt?.slice(0, 120))}${data.original_prompt?.length > 120 ? '…' : ''}</div>
+    `;
+
+    // Findings
+    const findingsTitle = document.getElementById('findings-title');
+    const findingsList  = document.getElementById('findings-list');
+    findingsTitle.textContent = `Findings (${data.findings?.length ?? 0})`;
+    findingsList.innerHTML = '';
+
+    if (!data.findings || data.findings.length === 0) {
+      findingsList.innerHTML = '<p style="color:#6ee7b7;font-size:0.9rem;">✅ No issues found.</p>';
+    } else {
+      data.findings.forEach(f => {
+        const div = document.createElement('div');
+        div.className = 'finding';
+        div.innerHTML = `
+          <div class="finding-header">
+            <span class="badge ${badgeClass(f.review_category)}">${escHtml(f.review_category)}</span>
+            <span class="finding-title">${escHtml(f.issue)}</span>
+          </div>
+          ${f.extract_from_prompt ? `<div class="finding-extract">"${escHtml(f.extract_from_prompt)}"</div>` : ''}
+          <p><strong>Reason:</strong> ${escHtml(f.reason)}</p>
+          <p><strong>Recommendation:</strong> ${escHtml(f.recommendation)}</p>
+        `;
+        findingsList.appendChild(div);
+      });
+    }
+
+    // Full report
+    document.getElementById('full-report').textContent = data.full_report ?? '';
+
+    document.getElementById('results').style.display = 'block';
+    document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function escHtml(str) {
+    if (!str) return '';
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+</script>
+</body>
+</html>
